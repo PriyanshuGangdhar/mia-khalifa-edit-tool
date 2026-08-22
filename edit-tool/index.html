@@ -1,0 +1,1971 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DOCX Phone Number Editor</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,Arial,sans-serif;background:#fff;color:#111827}
+.wrap{width:min(1100px,calc(100% - 32px));margin:0 auto;padding:40px 0}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:20px;padding:24px;margin-bottom:20px;box-shadow:0 4px 18px rgba(0,0,0,.06)}
+h1{margin:0 0 15px;padding:16px 20px;display:flex;align-items:center;gap:14px;background:#fff;color:#111827;border:1px solid #e5e7eb;border-radius:14px;font-size:30px;font-weight:800;line-height:1.2;box-shadow:0 4px 15px rgba(0,0,0,.08)}
+h1 img{width:75px;height:75px;object-fit:contain;display:block;flex-shrink:0;border-radius:10px}
+h2{margin-top:0;font-size:24px}.muted{color:#6b7280}
+.upload{display:block;width:100%;border:2px dashed #9ca3af;border-radius:18px;padding:45px;text-align:center;cursor:pointer;transition:.2s ease;background:#fafafa}
+.upload:hover{background:#f3f4f6;border-color:#4f46e5}.upload.dragging{background:#eef2ff;border-color:#4f46e5}
+input[type=file]{display:none}
+button{border:0;border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer;font-size:14px;transition:.2s ease}
+button:hover:not(:disabled){transform:translateY(-1px)}
+.primary{background:#4f46e5;color:#fff}.primary:hover:not(:disabled){background:#4338ca}
+.secondary{background:#e5e7eb;color:#111827}.secondary:hover:not(:disabled){background:#d1d5db}
+button:disabled{opacity:.45;cursor:not-allowed}
+#status{margin-top:15px;min-height:20px;font-size:14px}.err,.error{color:#dc2626}.ok,.success{color:#059669}
+.hidden{display:none!important}.row{display:flex;align-items:center;gap:15px}.pill{display:inline-block;background:#f3f4f6;padding:7px 12px;border-radius:999px;font-size:12px;color:#374151;border:1px solid #e5e7eb}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:20px 0}.stat{min-width:120px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:12px 14px}.stat b{display:block;font-size:20px;margin-bottom:4px}.stat span{color:#6b7280;font-size:12px}
+.table-wrap{width:100%;overflow-x:auto}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:13px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:middle;word-break:break-word}th{color:#6b7280;font-size:12px;text-transform:uppercase}
+.replace{display:block;width:100%;min-width:180px;background:#fff;color:#111827;border:1px solid #d1d5db;border-radius:8px;padding:10px 11px;outline:none}.replace:focus{border-color:#4f46e5;box-shadow:0 0 0 3px rgba(79,70,229,.10)}
+.actions{display:flex;justify-content:flex-start;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px}.small{font-size:13px}
+@media(max-width:700px){.wrap{width:min(100% - 20px,1100px);padding:20px 0}.card{padding:16px}h1{font-size:24px;padding:14px}h1 img{width:58px;height:58px}h2{font-size:20px}.upload{padding:30px 15px}.row{flex-direction:column;align-items:flex-start}th,td{padding:9px 7px;font-size:13px}.replace{min-width:130px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h1><img style="height: 120px; width: 120px ;" src="https://images-platform.99static.com/8Dra_dWLSwF29oNUfu8YDrNJM6g=/500x500/top/smart/99designs-contests-attachments/50/50662/attachment_50662667" alt="Logo"><span>DOCX Phone Number Editor</span></h1>
+    <div class="muted">Browser-only. No login, no backend, no API. Upload a DOCX, detect phone numbers, replace them, and download the edited DOCX.</div>
+  </div>
+
+  <div class="card">
+    <label class="upload" id="drop">
+      <input id="file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <div style="font-size:18px;font-weight:800">Upload DOCX</div>
+      <div class="muted" style="margin-top:7px">Drag &amp; drop or click here</div>
+    </label>
+    <div id="status"></div>
+  </div>
+
+  <div class="card hidden" id="resultsCard">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2 style="margin:0">Detected Numbers</h2>
+        <div class="muted">All detected occurrences are counted. Unicode digits, decorated digits, spaces, punctuation and common digit look-alikes are normalized before detection.</div>
+      </div>
+      <span class="pill" id="fileName"></span>
+    </div>
+
+    <div class="stats" id="stats"></div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Country</th><th>Code</th><th>Count</th><th>Replace With</th></tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="muted" style="margin-top:12px">
+      Enter the replacement digits. The replacement may be shorter or longer than the detected number.
+      Leave blank to remove the detected number.
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="process">Process &amp; Download DOCX</button>
+      <button class="secondary" id="reset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+/* =========================================================
+   COUNTRY CALLING CODES
+   ========================================================= */
+
+const COUNTRY_CODES = {
+  "1": "USA / Canada / NANP",
+  "7": "Russia / Kazakhstan",
+  "20": "Egypt",
+  "27": "South Africa",
+  "30": "Greece",
+  "31": "Netherlands",
+  "32": "Belgium",
+  "33": "France",
+  "34": "Spain",
+  "36": "Hungary",
+  "39": "Italy",
+  "40": "Romania",
+  "41": "Switzerland",
+  "43": "Austria",
+  "44": "United Kingdom",
+  "45": "Denmark",
+  "46": "Sweden",
+  "47": "Norway",
+  "48": "Poland",
+  "49": "Germany",
+  "51": "Peru",
+  "52": "Mexico",
+  "53": "Cuba",
+  "54": "Argentina",
+  "55": "Brazil",
+  "56": "Chile",
+  "57": "Colombia",
+  "58": "Venezuela",
+  "60": "Malaysia",
+  "61": "Australia",
+  "62": "Indonesia",
+  "63": "Philippines",
+  "64": "New Zealand",
+  "65": "Singapore",
+  "66": "Thailand",
+  "81": "Japan",
+  "82": "South Korea",
+  "84": "Vietnam",
+  "86": "China",
+  "90": "Türkiye",
+  "91": "India",
+  "92": "Pakistan",
+  "93": "Afghanistan",
+  "94": "Sri Lanka",
+  "95": "Myanmar",
+  "98": "Iran",
+  "211": "South Sudan",
+  "212": "Morocco",
+  "213": "Algeria",
+  "216": "Tunisia",
+  "218": "Libya",
+  "220": "Gambia",
+  "221": "Senegal",
+  "222": "Mauritania",
+  "223": "Mali",
+  "224": "Guinea",
+  "225": "Côte d'Ivoire",
+  "226": "Burkina Faso",
+  "227": "Niger",
+  "228": "Togo",
+  "229": "Benin",
+  "230": "Mauritius",
+  "231": "Liberia",
+  "232": "Sierra Leone",
+  "233": "Ghana",
+  "234": "Nigeria",
+  "235": "Chad",
+  "236": "Central African Republic",
+  "237": "Cameroon",
+  "238": "Cape Verde",
+  "239": "São Tomé and Príncipe",
+  "240": "Equatorial Guinea",
+  "241": "Gabon",
+  "242": "Republic of the Congo",
+  "243": "DR Congo",
+  "244": "Angola",
+  "245": "Guinea-Bissau",
+  "248": "Seychelles",
+  "249": "Sudan",
+  "250": "Rwanda",
+  "251": "Ethiopia",
+  "252": "Somalia",
+  "253": "Djibouti",
+  "254": "Kenya",
+  "255": "Tanzania",
+  "256": "Uganda",
+  "257": "Burundi",
+  "258": "Mozambique",
+  "260": "Zambia",
+  "261": "Madagascar",
+  "263": "Zimbabwe",
+  "264": "Namibia",
+  "265": "Malawi",
+  "266": "Lesotho",
+  "267": "Botswana",
+  "268": "Eswatini",
+  "269": "Comoros",
+  "290": "Saint Helena",
+  "291": "Eritrea",
+  "297": "Aruba",
+  "298": "Faroe Islands",
+  "299": "Greenland",
+  "350": "Gibraltar",
+  "351": "Portugal",
+  "352": "Luxembourg",
+  "353": "Ireland",
+  "354": "Iceland",
+  "355": "Albania",
+  "356": "Malta",
+  "357": "Cyprus",
+  "358": "Finland",
+  "359": "Bulgaria",
+  "370": "Lithuania",
+  "371": "Latvia",
+  "372": "Estonia",
+  "373": "Moldova",
+  "374": "Armenia",
+  "375": "Belarus",
+  "376": "Andorra",
+  "377": "Monaco",
+  "378": "San Marino",
+  "380": "Ukraine",
+  "381": "Serbia",
+  "382": "Montenegro",
+  "383": "Kosovo",
+  "385": "Croatia",
+  "386": "Slovenia",
+  "387": "Bosnia and Herzegovina",
+  "389": "North Macedonia",
+  "420": "Czech Republic",
+  "421": "Slovakia",
+  "423": "Liechtenstein",
+  "500": "Falkland Islands",
+  "501": "Belize",
+  "502": "Guatemala",
+  "503": "El Salvador",
+  "504": "Honduras",
+  "505": "Nicaragua",
+  "506": "Costa Rica",
+  "507": "Panama",
+  "509": "Haiti",
+  "590": "Guadeloupe / Martinique",
+  "591": "Bolivia",
+  "592": "Guyana",
+  "593": "Ecuador",
+  "594": "French Guiana",
+  "595": "Paraguay",
+  "596": "Martinique",
+  "597": "Suriname",
+  "598": "Uruguay",
+  "599": "Curaçao",
+  "670": "Timor-Leste",
+  "673": "Brunei",
+  "674": "Nauru",
+  "675": "Papua New Guinea",
+  "676": "Tonga",
+  "677": "Solomon Islands",
+  "678": "Vanuatu",
+  "679": "Fiji",
+  "680": "Palau",
+  "681": "Wallis and Futuna",
+  "682": "Cook Islands",
+  "683": "Niue",
+  "685": "Samoa",
+  "686": "Kiribati",
+  "687": "New Caledonia",
+  "688": "Tuvalu",
+  "689": "French Polynesia",
+  "690": "Tokelau",
+  "691": "Micronesia",
+  "692": "Marshall Islands",
+  "850": "North Korea",
+  "852": "Hong Kong",
+  "853": "Macau",
+  "855": "Cambodia",
+  "856": "Laos",
+  "880": "Bangladesh",
+  "886": "Taiwan",
+  "960": "Maldives",
+  "961": "Lebanon",
+  "962": "Jordan",
+  "963": "Syria",
+  "964": "Iraq",
+  "965": "Kuwait",
+  "966": "Saudi Arabia",
+  "967": "Yemen",
+  "968": "Oman",
+  "970": "Palestine",
+  "971": "United Arab Emirates",
+  "972": "Israel",
+  "973": "Bahrain",
+  "974": "Qatar",
+  "975": "Bhutan",
+  "976": "Mongolia",
+  "977": "Nepal",
+  "992": "Tajikistan",
+  "993": "Turkmenistan",
+  "994": "Azerbaijan",
+  "995": "Georgia",
+  "996": "Kyrgyzstan",
+  "998": "Uzbekistan"
+};
+
+
+/* =========================================================
+   UNICODE DIGIT NORMALIZATION
+   ========================================================= */
+
+const DIGIT_MAP = Object.create(null);
+
+function addDigitSet(chars) {
+  Array.from(chars).forEach((ch, i) => {
+    DIGIT_MAP[ch] = String(i);
+  });
+}
+
+addDigitSet("０１２３４５６７８９");
+addDigitSet("٠١٢٣٤٥٦٧٨٩");
+addDigitSet("۰۱۲۳۴۵۶۷۸۹");
+addDigitSet("०१२३४५६७८९");
+addDigitSet("০১২৩৪৫৬৭৮৯");
+addDigitSet("๐๑๒๓๔๕๖๗๘๙");
+addDigitSet("໐໑໒໓໔໕໖໗໘໙");
+addDigitSet("႐႑႒႓႔႕႖႗႘႙");
+addDigitSet("០១២៣៤៥៦៧៨៩");
+
+addDigitSet("⁰¹²³⁴⁵⁶⁷⁸⁹");
+addDigitSet("₀₁₂₃₄₅₆₇₈₉");
+
+addDigitSet("⓪①②③④⑤⑥⑦⑧⑨");
+addDigitSet("⓿❶❷❸❹❺❻❼❽❾");
+
+Object.assign(DIGIT_MAP, {
+  "𝟢":"0","𝟬":"0","𝟶":"0","𝟎":"0",
+  "𝟣":"1","𝟭":"1","𝟙":"1","𝟷":"1",
+  "𝟤":"2","𝟮":"2","𝟚":"2","𝟸":"2",
+  "𝟥":"3","𝟯":"3","𝟛":"3","𝟹":"3",
+  "𝟦":"4","𝟰":"4","𝟜":"4","𝟺":"4",
+  "𝟧":"5","𝟱":"5","𝟝":"5","𝟻":"5",
+  "𝟨":"6","𝟲":"6","𝟞":"6","𝟼":"6",
+  "𝟩":"7","𝟳":"7","𝟟":"7","𝟽":"7",
+  "𝟪":"8","𝟴":"8","𝟠":"8","𝟾":"8",
+  "𝟫":"9","𝟵":"9","𝟡":"9","𝟿":"9",
+
+  "❶":"1","❷":"2","❸":"3","❹":"4","❺":"5",
+  "❻":"6","❼":"7","❽":"8","❾":"9",
+
+  "➊":"1","➋":"2","➌":"3","➍":"4","➎":"5",
+  "➏":"6","➐":"7","➑":"8","➒":"9",
+
+  "Ⅰ":"1","Ⅱ":"2","Ⅲ":"3","Ⅳ":"4","Ⅴ":"5",
+  "Ⅵ":"6","Ⅶ":"7","Ⅷ":"8","Ⅸ":"9",
+
+  "〇":"0",
+  "○":"0",
+  "ⓞ":"0",
+  "Ｏ":"0",
+
+  "Ƽ":"5","ƽ":"5","ƻ":"5","Ʃ":"5","ƹ":"5",
+  "ᒿ":"2","Ზ":"2","Ϭ":"2","ϩ":"2",
+  "Ѳ":"0","ѳ":"0","ʘ":"0","⊘":"0",
+  "Θ":"0","Ө":"0","ο":"0",
+
+  "५":"5","६":"6","४":"4","१":"1",
+  "२":"2","०":"0","८":"8","९":"9",
+
+  "۵":"5","۶":"6","۴":"4","۱":"1",
+  "۲":"2","۰":"0","۸":"8","۹":"9"
+});
+
+
+/* =========================================================
+   NORMALIZE TEXT
+   ========================================================= */
+
+function normalizeText(value) {
+  let s = String(value == null ? "" : value);
+
+  try {
+    s = s.normalize("NFKC");
+  } catch (e) {}
+
+  let out = "";
+
+  for (const ch of Array.from(s)) {
+
+    if (DIGIT_MAP[ch] != null) {
+      out += DIGIT_MAP[ch];
+      continue;
+    }
+
+    /* Unicode decimal digits */
+    if (/^\p{Nd}$/u.test(ch)) {
+      const codePoint = ch.codePointAt(0);
+
+      /*
+       * Most Unicode decimal digit blocks have consecutive
+       * code points. Use the block offset safely.
+       */
+      const digitValue = Number(
+        ch.normalize("NFKC")
+      );
+
+      if (
+        Number.isInteger(digitValue) &&
+        digitValue >= 0 &&
+        digitValue <= 9
+      ) {
+        out += String(digitValue);
+        continue;
+      }
+
+      /*
+       * Fallback for decimal digits that NFKC does not
+       * convert to ASCII.
+       */
+      const cp = codePoint;
+
+      const blocks = [
+        0x0660, 0x06F0, 0x0966, 0x09E6,
+        0x0A66, 0x0AE6, 0x0B66, 0x0BE6,
+        0x0C66, 0x0CE6, 0x0D66, 0x0E50,
+        0x0ED0, 0x0F20, 0x1040, 0x17E0
+      ];
+
+      for (const base of blocks) {
+        if (cp >= base && cp <= base + 9) {
+          out += String(cp - base);
+          break;
+        }
+      }
+
+      continue;
+    }
+
+    /* Remove combining marks */
+    if (/^\p{M}$/u.test(ch)) {
+      continue;
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
+
+function normalizeDigits(value) {
+  return normalizeText(value);
+}
+
+
+/* =========================================================
+   DIGIT INFORMATION
+   ========================================================= */
+
+function digitInfo(text) {
+  const normalized = normalizeText(text);
+
+  let digits = "";
+  const digitPos = [];
+
+  for (let i = 0; i < normalized.length; i++) {
+    if (/[0-9]/.test(normalized[i])) {
+      digits += normalized[i];
+      digitPos.push(i);
+    }
+  }
+
+  return {
+    text: normalized,
+    digits,
+    digitPos
+  };
+}
+
+
+/* =========================================================
+   COUNTRY CODE
+   ========================================================= */
+
+function findCountryCodeFromDigits(digits) {
+
+  /*
+   * Longest code first.
+   */
+  for (const len of [3, 2, 1]) {
+
+    const code = digits.slice(0, len);
+
+    if (COUNTRY_CODES[code]) {
+      return code;
+    }
+  }
+
+  return null;
+}
+
+
+function isPhoneLengthValid(code, totalDigits) {
+
+  /*
+   * NANP:
+   * +1 + 10 digits
+   */
+  if (code === "1") {
+    return totalDigits === 11;
+  }
+
+  return totalDigits >= 8 && totalDigits <= 15;
+}
+
+
+/* =========================================================
+   PHONE SEPARATOR / DECORATION
+   ========================================================= */
+
+function isPhoneSeparatorChar(ch) {
+
+  if (!ch) {
+    return false;
+  }
+
+  /*
+   * Normal whitespace + Unicode whitespace.
+   */
+  if (/\s/u.test(ch)) {
+    return true;
+  }
+
+  /*
+   * Unicode punctuation.
+   *
+   * Includes:
+   * ~ - – — _ / \ ( ) [ ] { }
+   * 〔〕 【】 『』 〈〉 《》
+   * etc.
+   */
+  if (/^\p{P}$/u.test(ch)) {
+    return true;
+  }
+
+  /*
+   * Unicode symbols.
+   *
+   * Includes:
+   * ❖ ✦ ◆ ◇ ★ ✧ ✥ ✺ ⟡ ◈
+   * • ⊙ etc.
+   */
+  if (/^\p{S}$/u.test(ch)) {
+    return true;
+  }
+
+  /*
+   * Zero-width / formatting characters.
+   */
+  const cp = ch.codePointAt(0);
+
+  if (
+    cp === 0x200B || /* zero width space */
+    cp === 0x200C || /* zero width non-joiner */
+    cp === 0x200D || /* zero width joiner */
+    cp === 0x2060 || /* word joiner */
+    cp === 0xFEFF    /* BOM */
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+
+/* =========================================================
+   CHECK IF A CHARACTER IS A DIGIT
+   ========================================================= */
+
+function isAsciiDigit(ch) {
+  return ch >= "0" && ch <= "9";
+}
+
+
+/* =========================================================
+   PHONE DETECTOR
+   ========================================================= */
+
+function detectPhonesInText(text) {
+
+  const s = normalizeText(text);
+  const found = [];
+
+  let i = 0;
+
+  while (i < s.length) {
+
+    /*
+     * Find first digit.
+     */
+    if (!isAsciiDigit(s[i])) {
+      i++;
+      continue;
+    }
+
+    const digitStart = i;
+
+    /*
+     * Optional + immediately before the first digit.
+     */
+    let actualStart = digitStart;
+
+    if (
+      digitStart > 0 &&
+      s[digitStart - 1] === "+"
+    ) {
+      actualStart = digitStart - 1;
+    }
+
+    let j = digitStart;
+    let digits = "";
+    let lastDigitIndex = digitStart;
+
+    while (j < s.length) {
+
+      const ch = s[j];
+
+      /*
+       * Digit.
+       */
+      if (isAsciiDigit(ch)) {
+
+        digits += ch;
+        lastDigitIndex = j;
+
+        if (digits.length > 15) {
+          break;
+        }
+
+        j++;
+        continue;
+      }
+
+      /*
+       * Separator/decorative character.
+       */
+      if (isPhoneSeparatorChar(ch)) {
+
+        /*
+         * Skip consecutive decoration.
+         */
+        let k = j + 1;
+
+        while (
+          k < s.length &&
+          isPhoneSeparatorChar(s[k])
+        ) {
+          k++;
+        }
+
+        /*
+         * Decoration must eventually lead to
+         * another digit.
+         */
+        if (
+          k < s.length &&
+          isAsciiDigit(s[k])
+        ) {
+          j = k;
+          continue;
+        }
+
+        break;
+      }
+
+      /*
+       * Any letter/other non-separator ends phone.
+       */
+      break;
+    }
+
+    const digitCount = digits.length;
+
+    if (
+      digitCount >= 8 &&
+      digitCount <= 15
+    ) {
+
+      const code =
+        findCountryCodeFromDigits(digits);
+
+      if (
+        code &&
+        isPhoneLengthValid(
+          code,
+          digitCount
+        )
+      ) {
+
+        const rawEnd =
+          lastDigitIndex + 1;
+
+        const raw =
+          s.slice(
+            actualStart,
+            rawEnd
+          );
+
+        const hasPlus =
+          raw.includes("+");
+
+        const hasSeparator =
+          Array.from(raw).some(ch =>
+            ch !== "+" &&
+            !isAsciiDigit(ch)
+          );
+
+        /*
+         * Accept:
+         *
+         * +528004611460
+         * 528004611460
+         * 52❖800~(461)~1465
+         */
+        if (
+          hasPlus ||
+          hasSeparator ||
+          digitCount === 11
+        ) {
+
+          found.push({
+            start: actualStart,
+            end: rawEnd,
+            digits,
+            countryCode: code,
+            country: COUNTRY_CODES[code],
+            raw
+          });
+        }
+      }
+    }
+
+    /*
+     * IMPORTANT:
+     * Move after the complete candidate.
+     */
+    i = Math.max(
+      i + 1,
+      lastDigitIndex + 1
+    );
+  }
+
+
+  /* =======================================================
+     PASS 2
+     Detect numbers spread around unusual formatting.
+     ======================================================= */
+
+  const digitPositions = [];
+
+  for (let p = 0; p < s.length; p++) {
+
+    if (isAsciiDigit(s[p])) {
+      digitPositions.push(p);
+    }
+  }
+
+  let groupStart = 0;
+
+  while (
+    groupStart <
+    digitPositions.length
+  ) {
+
+    let groupEnd =
+      groupStart + 1;
+
+    while (
+      groupEnd <
+      digitPositions.length
+    ) {
+
+      const previous =
+        digitPositions[groupEnd - 1];
+
+      const current =
+        digitPositions[groupEnd];
+
+      const between =
+        s.slice(
+          previous + 1,
+          current
+        );
+
+      let validBetween = true;
+
+      for (
+        const ch of Array.from(between)
+      ) {
+
+        if (
+          !isPhoneSeparatorChar(ch)
+        ) {
+          validBetween = false;
+          break;
+        }
+      }
+
+      if (!validBetween) {
+        break;
+      }
+
+      groupEnd++;
+    }
+
+    const count =
+      groupEnd - groupStart;
+
+    if (
+      count >= 8 &&
+      count <= 15
+    ) {
+
+      const start =
+        digitPositions[groupStart];
+
+      const end =
+        digitPositions[groupEnd - 1] + 1;
+
+      const raw =
+        s.slice(start, end);
+
+      const digits =
+        Array.from(raw)
+          .filter(isAsciiDigit)
+          .join("");
+
+      const code =
+        findCountryCodeFromDigits(
+          digits
+        );
+
+      if (
+        code &&
+        isPhoneLengthValid(
+          code,
+          digits.length
+        )
+      ) {
+
+        found.push({
+          start,
+          end,
+          digits,
+          countryCode: code,
+          country: COUNTRY_CODES[code],
+          raw
+        });
+      }
+    }
+
+    groupStart = groupEnd;
+  }
+
+
+  /* =======================================================
+     SORT
+     ======================================================= */
+
+  found.sort((a, b) => {
+
+    if (a.start !== b.start) {
+      return a.start - b.start;
+    }
+
+    return (
+      (b.end - b.start) -
+      (a.end - a.start)
+    );
+  });
+
+
+  /* =======================================================
+     REMOVE DUPLICATES / OVERLAPS
+     ======================================================= */
+
+  const result = [];
+
+  for (const item of found) {
+
+    const prev =
+      result[result.length - 1];
+
+    if (!prev) {
+      result.push(item);
+      continue;
+    }
+
+    /*
+     * Exact duplicate.
+     */
+    if (
+      item.start === prev.start &&
+      item.end === prev.end
+    ) {
+      continue;
+    }
+
+    /*
+     * Overlap:
+     * keep the longer candidate.
+     */
+    if (item.start < prev.end) {
+
+      const itemLength =
+        item.end - item.start;
+
+      const prevLength =
+        prev.end - prev.start;
+
+      if (itemLength > prevLength) {
+        result[
+          result.length - 1
+        ] = item;
+      }
+
+      continue;
+    }
+
+    result.push(item);
+  }
+
+  return result;
+}
+
+
+/* =========================================================
+   WORD XML
+   ========================================================= */
+
+const WNS =
+  "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+
+/* =========================================================
+   TEXT NODES
+   ========================================================= */
+
+function getTextNodes(paragraph) {
+
+  return Array.from(
+    paragraph.getElementsByTagNameNS(
+      WNS,
+      "t"
+    )
+  );
+}
+
+
+/* =========================================================
+   PARAGRAPH MODEL
+   ========================================================= */
+
+function paragraphModel(paragraph) {
+
+  const nodes =
+    getTextNodes(paragraph);
+
+  let text = "";
+  const parts = [];
+
+  for (const node of nodes) {
+
+    const value =
+      normalizeText(
+        node.textContent || ""
+      );
+
+    const start =
+      text.length;
+
+    text += value;
+
+    parts.push({
+      node,
+      start,
+      end: text.length,
+      originalText:
+        node.textContent || ""
+    });
+  }
+
+  return {
+    nodes,
+    text,
+    parts
+  };
+}
+
+
+/* =========================================================
+   REBUILD TEXT NODES
+   ========================================================= */
+
+function writeParagraphText(
+  paragraph,
+  newText,
+  originalLengths
+) {
+
+  const parts =
+    paragraphModel(paragraph).parts;
+
+  if (!parts.length) {
+    return false;
+  }
+
+  /*
+   * Keep the original Word run structure.
+   *
+   * If replacement becomes shorter/longer,
+   * the difference is placed into the last text
+   * node rather than leaving old decorated digits.
+   */
+
+  let cursor = 0;
+
+  for (
+    let i = 0;
+    i < parts.length;
+    i++
+  ) {
+
+    const node =
+      parts[i].node;
+
+    const oldLength =
+      originalLengths[i] || 0;
+
+    if (
+      i === parts.length - 1
+    ) {
+
+      node.textContent =
+        newText.slice(cursor);
+
+    } else {
+
+      node.textContent =
+        newText.slice(
+          cursor,
+          cursor + oldLength
+        );
+
+      cursor += oldLength;
+    }
+  }
+
+  return true;
+}
+
+
+/* =========================================================
+   REPLACE PHONE
+   ========================================================= */
+
+function replacePhoneInParagraph(
+  paragraph,
+  phone,
+  replacement
+) {
+
+  const model =
+    paragraphModel(paragraph);
+
+  /*
+   * Find the same phone again in the CURRENT
+   * paragraph model.
+   */
+  const target =
+    detectPhonesInText(
+      model.text
+    ).find(x =>
+      x.start === phone.start &&
+      x.end === phone.end &&
+      x.digits === phone.digits
+    );
+
+  if (!target) {
+    return false;
+  }
+
+  /*
+   * Replacement MUST contain digits only.
+   */
+  const replacementDigits =
+    normalizeText(
+      replacement
+    ).replace(
+      /[^\d]/g,
+      ""
+    );
+
+  const originalLengths =
+    model.parts.map(p =>
+      normalizeText(
+        p.node.textContent || ""
+      ).length
+    );
+
+  const newText =
+    model.text.slice(
+      0,
+      target.start
+    ) +
+    replacementDigits +
+    model.text.slice(
+      target.end
+    );
+
+  return writeParagraphText(
+    paragraph,
+    newText,
+    originalLengths
+  );
+}
+
+
+/* =========================================================
+   REMOVE PHONE
+   ========================================================= */
+
+function removePhoneFromParagraph(
+  paragraph,
+  phone
+) {
+
+  const model =
+    paragraphModel(paragraph);
+
+  const originalLengths =
+    model.parts.map(p =>
+      normalizeText(
+        p.node.textContent || ""
+      ).length
+    );
+
+  const newText =
+    model.text.slice(
+      0,
+      phone.start
+    ) +
+    model.text.slice(
+      phone.end
+    );
+
+  return writeParagraphText(
+    paragraph,
+    newText,
+    originalLengths
+  );
+}
+
+
+/* =========================================================
+   PROCESS ONE XML PART
+   ========================================================= */
+
+function processXml(
+  xmlText,
+  replacements
+) {
+
+  const parser =
+    new DOMParser();
+
+  const doc =
+    parser.parseFromString(
+      xmlText,
+      "application/xml"
+    );
+
+  if (
+    doc.getElementsByTagName(
+      "parsererror"
+    ).length
+  ) {
+    throw new Error(
+      "Invalid DOCX XML"
+    );
+  }
+
+  const paragraphs =
+    Array.from(
+      doc.getElementsByTagNameNS(
+        WNS,
+        "p"
+      )
+    );
+
+  let changed = false;
+
+  for (const p of paragraphs) {
+
+    /*
+     * Detect from the current paragraph.
+     */
+    let model =
+      paragraphModel(p);
+
+    let phones =
+      detectPhonesInText(
+        model.text
+      );
+
+    /*
+     * Only phones whose country code has
+     * a replacement.
+     */
+    const targets =
+      phones.filter(phone =>
+        Object.prototype.hasOwnProperty.call(
+          replacements,
+          phone.countryCode
+        )
+      );
+
+    if (!targets.length) {
+      continue;
+    }
+
+    /*
+     * RIGHT TO LEFT.
+     */
+    for (
+      let i = targets.length - 1;
+      i >= 0;
+      i--
+    ) {
+
+      const phone =
+        targets[i];
+
+      const replacement =
+        normalizeText(
+          replacements[
+            phone.countryCode
+          ] || ""
+        ).replace(
+          /[^\d]/g,
+          ""
+        );
+
+      /*
+       * Re-read paragraph before each
+       * replacement so positions are always
+       * based on the current text.
+       */
+      model =
+        paragraphModel(p);
+
+      const currentPhone =
+        detectPhonesInText(
+          model.text
+        ).find(x =>
+          x.digits === phone.digits &&
+          x.countryCode === phone.countryCode
+        );
+
+      if (!currentPhone) {
+        continue;
+      }
+
+      if (replacement) {
+
+        replacePhoneInParagraph(
+          p,
+          currentPhone,
+          replacement
+        );
+
+      } else {
+
+        removePhoneFromParagraph(
+          p,
+          currentPhone
+        );
+      }
+
+      changed = true;
+    }
+  }
+
+  return {
+    xml:
+      new XMLSerializer()
+        .serializeToString(doc),
+
+    changed
+  };
+}
+
+
+/* =========================================================
+   DOCX XML PARTS
+   ========================================================= */
+
+function isEditableWordXml(name) {
+
+  return /^word\/(?:document|header\d+|footer\d+|footnotes|endnotes|comments|commentsExtended|glossary\/document)\.xml$/i
+    .test(name);
+}
+
+
+async function readXmlParts(zip) {
+
+  return Object.keys(
+    zip.files
+  ).filter(
+    isEditableWordXml
+  );
+}
+
+
+/* =========================================================
+   DOCX SCAN
+   ========================================================= */
+
+async function scanDocx(file) {
+
+  if (
+    !file ||
+    !/\.docx$/i.test(file.name)
+  ) {
+
+    setStatus(
+      "Only .docx files are supported.",
+      "err"
+    );
+
+    return;
+  }
+
+  try {
+
+    setStatus(
+      "Reading DOCX locally..."
+    );
+
+    const zip =
+      await JSZip.loadAsync(
+        await file.arrayBuffer()
+      );
+
+    const xmlFiles =
+      await readXmlParts(zip);
+
+    if (!xmlFiles.length) {
+
+      throw new Error(
+        "No editable Word XML files were found."
+      );
+    }
+
+    const all = [];
+
+    for (const name of xmlFiles) {
+
+      const entry =
+        zip.file(name);
+
+      if (!entry) {
+        continue;
+      }
+
+      const xml =
+        await entry.async(
+          "string"
+        );
+
+      const parser =
+        new DOMParser();
+
+      const doc =
+        parser.parseFromString(
+          xml,
+          "application/xml"
+        );
+
+      if (
+        doc.getElementsByTagName(
+          "parsererror"
+        ).length
+      ) {
+        continue;
+      }
+
+      const paragraphs =
+        Array.from(
+          doc.getElementsByTagNameNS(
+            WNS,
+            "p"
+          )
+        );
+
+      for (const p of paragraphs) {
+
+        const model =
+          paragraphModel(p);
+
+        const phones =
+          detectPhonesInText(
+            model.text
+          );
+
+        for (const phone of phones) {
+
+          all.push({
+            ...phone,
+            source: name
+          });
+        }
+      }
+    }
+
+
+    /* =====================================================
+       COUNTRY DATA
+       ===================================================== */
+
+    countryData = {};
+
+    for (const phone of all) {
+
+      if (
+        !countryData[
+          phone.countryCode
+        ]
+      ) {
+
+        countryData[
+          phone.countryCode
+        ] = {
+
+          country:
+            phone.country,
+
+          code:
+            phone.countryCode,
+
+          count: 0,
+
+          samples: []
+        };
+      }
+
+      countryData[
+        phone.countryCode
+      ].count++;
+
+      if (
+        countryData[
+          phone.countryCode
+        ].samples.length < 3 &&
+        !countryData[
+          phone.countryCode
+        ].samples.includes(
+          phone.digits
+        )
+      ) {
+
+        countryData[
+          phone.countryCode
+        ].samples.push(
+          phone.digits
+        );
+      }
+    }
+
+
+    renderResults(all);
+
+    currentFile = file;
+
+    fileName.textContent =
+      file.name;
+
+    card.classList.remove(
+      "hidden"
+    );
+
+    setStatus(
+      `Scan complete. ${all.length} phone number occurrence(s) detected.`,
+      "ok"
+    );
+
+  } catch (e) {
+
+    console.error(e);
+
+    setStatus(
+      "Could not read this DOCX file: " +
+      e.message,
+      "err"
+    );
+  }
+}
+
+
+/* =========================================================
+   UI
+   ========================================================= */
+
+const fileInput =
+  document.getElementById(
+    "file"
+  );
+
+const drop =
+  document.getElementById(
+    "drop"
+  );
+
+const status =
+  document.getElementById(
+    "status"
+  );
+
+const card =
+  document.getElementById(
+    "resultsCard"
+  );
+
+const rows =
+  document.getElementById(
+    "rows"
+  );
+
+const stats =
+  document.getElementById(
+    "stats"
+  );
+
+const processBtn =
+  document.getElementById(
+    "process"
+  );
+
+const resetBtn =
+  document.getElementById(
+    "reset"
+  );
+
+const fileName =
+  document.getElementById(
+    "fileName"
+  );
+
+let currentFile = null;
+let countryData = {};
+
+
+/* =========================================================
+   STATUS
+   ========================================================= */
+
+function setStatus(
+  msg,
+  type = ""
+) {
+
+  status.className = type;
+  status.textContent = msg;
+}
+
+
+/* =========================================================
+   ESCAPE HTML
+   ========================================================= */
+
+function escapeHtml(s) {
+
+  return String(s).replace(
+    /[&<>"']/g,
+    c => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;"
+    }[c])
+  );
+}
+
+
+/* =========================================================
+   RENDER RESULTS
+   ========================================================= */
+
+function renderResults(all) {
+
+  stats.innerHTML = "";
+  rows.innerHTML = "";
+
+  const total =
+    document.createElement(
+      "div"
+    );
+
+  total.className =
+    "stat";
+
+  total.innerHTML =
+    `<b>${all.length}</b>
+     <span>Total detected</span>`;
+
+  stats.appendChild(total);
+
+
+  for (
+    const c of Object.values(
+      countryData
+    )
+  ) {
+
+    const s =
+      document.createElement(
+        "div"
+      );
+
+    s.className =
+      "stat";
+
+    s.innerHTML =
+      `<b>${c.count}</b>
+       <span>${escapeHtml(
+         c.country
+       )}</span>`;
+
+    stats.appendChild(s);
+
+
+    const tr =
+      document.createElement(
+        "tr"
+      );
+
+    const sample =
+      c.samples.join(
+        " • "
+      );
+
+    tr.innerHTML = `
+      <td>
+        <b>${escapeHtml(
+          c.country
+        )}</b><br>
+
+        <span class="muted">
+          Examples:
+          ${escapeHtml(sample)}
+        </span>
+      </td>
+
+      <td>
+        +${escapeHtml(c.code)}
+      </td>
+
+      <td>
+        ${c.count}
+      </td>
+
+      <td>
+        <input
+          type="text"
+          class="replace"
+          data-code="${escapeHtml(
+            c.code
+          )}"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Enter replacement"
+        >
+      </td>
+    `;
+
+    rows.appendChild(tr);
+  }
+}
+
+
+/* =========================================================
+   FILE EVENTS
+   ========================================================= */
+
+fileInput.addEventListener(
+  "change",
+  e => {
+
+    const file =
+      e.target.files[0];
+
+    scanDocx(file);
+  }
+);
+
+
+drop.addEventListener(
+  "dragover",
+  e => {
+
+    e.preventDefault();
+
+    drop.classList.add(
+      "dragging"
+    );
+  }
+);
+
+
+drop.addEventListener(
+  "dragleave",
+  () => {
+
+    drop.classList.remove(
+      "dragging"
+    );
+  }
+);
+
+
+drop.addEventListener(
+  "drop",
+  e => {
+
+    e.preventDefault();
+
+    drop.classList.remove(
+      "dragging"
+    );
+
+    const file =
+      e.dataTransfer.files[0];
+
+    scanDocx(file);
+  }
+);
+
+
+/* =========================================================
+   PROCESS + DOWNLOAD
+   ========================================================= */
+
+processBtn.addEventListener(
+  "click",
+  async () => {
+
+    if (!currentFile) {
+
+      setStatus(
+        "Please upload a DOCX file first.",
+        "err"
+      );
+
+      return;
+    }
+
+
+    const replacements = {};
+
+
+    document
+      .querySelectorAll(
+        "#rows input[data-code]"
+      )
+      .forEach(input => {
+
+        replacements[
+          input.dataset.code
+        ] =
+          normalizeText(
+            input.value
+          ).replace(
+            /[^\d]/g,
+            ""
+          );
+      });
+
+
+    const hasReplacement =
+      Object.values(
+        replacements
+      ).some(
+        v => v !== ""
+      );
+
+
+    if (!hasReplacement) {
+
+      setStatus(
+        "Enter at least one replacement number.",
+        "err"
+      );
+
+      return;
+    }
+
+
+    try {
+
+      processBtn.disabled =
+        true;
+
+      processBtn.textContent =
+        "Processing...";
+
+      setStatus(
+        "Editing DOCX locally..."
+      );
+
+
+      const zip =
+        await JSZip.loadAsync(
+          await currentFile.arrayBuffer()
+        );
+
+
+      const xmlFiles =
+        await readXmlParts(zip);
+
+
+      let changed = false;
+
+
+      for (
+        const name of xmlFiles
+      ) {
+
+        const entry =
+          zip.file(name);
+
+        if (!entry) {
+          continue;
+        }
+
+
+        const xml =
+          await entry.async(
+            "string"
+          );
+
+
+        const result =
+          processXml(
+            xml,
+            replacements
+          );
+
+
+        if (result.changed) {
+          changed = true;
+        }
+
+
+        zip.file(
+          name,
+          result.xml
+        );
+      }
+
+
+      if (!changed) {
+
+        throw new Error(
+          "No matching phone numbers were changed. Try filling the replacement for the detected country."
+        );
+      }
+
+
+      const blob =
+        await zip.generateAsync({
+          type: "blob",
+
+          mimeType:
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+
+          compression:
+            "DEFLATE"
+        });
+
+
+      const url =
+        URL.createObjectURL(
+          blob
+        );
+
+
+      const a =
+        document.createElement(
+          "a"
+        );
+
+      a.href = url;
+
+      a.download =
+        currentFile.name.replace(
+          /\.docx$/i,
+          ""
+        ) +
+        "_edited.docx";
+
+
+      document.body.appendChild(a);
+
+      a.click();
+
+      a.remove();
+
+
+      setTimeout(
+        () =>
+          URL.revokeObjectURL(
+            url
+          ),
+        2000
+      );
+
+
+      setStatus(
+        "Done. Edited DOCX downloaded.",
+        "ok"
+      );
+
+
+    } catch (e) {
+
+      console.error(e);
+
+      setStatus(
+        e.message ||
+        "Processing failed.",
+        "err"
+      );
+
+
+    } finally {
+
+      processBtn.disabled =
+        false;
+
+      processBtn.textContent =
+        "Process & Download DOCX";
+    }
+  }
+);
+
+
+/* =========================================================
+   RESET
+   ========================================================= */
+
+resetBtn.addEventListener(
+  "click",
+  () => {
+
+    currentFile = null;
+
+    countryData = {};
+
+    fileInput.value = "";
+
+    rows.innerHTML = "";
+
+    stats.innerHTML = "";
+
+    card.classList.add(
+      "hidden"
+    );
+
+    fileName.textContent = "";
+
+    setStatus("");
+  }
+);
+</script>
+</body>
+</html>
